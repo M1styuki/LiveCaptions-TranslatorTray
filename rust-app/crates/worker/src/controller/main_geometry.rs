@@ -166,7 +166,11 @@ impl Controller {
                 settings.window_anchor(WindowKind::Main),
             )
         };
-        let base = geometry::restore(bounds, anchor.as_ref(), &monitors, (1.0, 1.0))
+        let min_size = (
+            f64::from(crate::MainWindow::MIN_SIZE.0),
+            f64::from(crate::MainWindow::MIN_SIZE.1),
+        );
+        let base = geometry::restore(bounds, anchor.as_ref(), &monitors, min_size)
             .ok_or_else(|| io::Error::other("无法找到可用显示器。"))?;
         let available = monitors
             .iter()
@@ -208,7 +212,7 @@ impl Controller {
             },
             Some(&anchor),
             &monitors,
-            (1.0, 1.0),
+            min_size,
         )
         .ok_or_else(|| io::Error::other("窗口尺寸无效。"))?;
         let mut state = self.geometry.state.borrow_mut();

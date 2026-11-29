@@ -100,6 +100,7 @@ impl WindowState {
         &self,
         title: &'static str,
         initial: (f32, f32),
+        min_size: (f32, f32),
         create: impl FnOnce(&mut Window, &mut gpui_kit::Context<V>) -> V + 'static,
     ) -> gpui_kit::Result<()> {
         let Some(app) = runtime::app() else {
@@ -113,6 +114,7 @@ impl WindowState {
                         point(px(140.), px(140.)),
                         size(px(initial.0), px(initial.1)),
                     ))),
+                    window_min_size: Some(size(px(min_size.0), px(min_size.1))),
                     titlebar: Some(TitlebarOptions {
                         title: Some(title.into()),
                         appears_transparent: true,

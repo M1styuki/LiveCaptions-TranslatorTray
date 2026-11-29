@@ -84,11 +84,15 @@ impl ApiView {
 
 impl ApiWindow {
     pub(crate) const INITIAL_SIZE: (f32, f32) = (950., 600.);
+    pub(crate) const MIN_SIZE: (f32, f32) = (600., 460.);
 
     pub fn show(&self) -> gpui_kit::Result<()> {
         let ui = self.clone();
-        self.window()
-            .show("API 设置", Self::INITIAL_SIZE, move |window, cx| {
+        self.window().show(
+            "API 设置",
+            Self::INITIAL_SIZE,
+            Self::MIN_SIZE,
+            move |window, cx| {
                 let weak = ui.as_weak();
                 let dark = super::native::is_dark(window.appearance());
                 ui.set_frame_dark(dark);
@@ -122,7 +126,8 @@ impl ApiWindow {
                     applied_theme: Some((dark, ui.window().has_mica())),
                     ..Default::default()
                 }
-            })
+            },
+        )
     }
 
     pub fn hide(&self) -> gpui_kit::Result<()> {
@@ -680,10 +685,10 @@ impl ApiView {
                 &mut self.fields,
                 "SourceLanguage",
                 "源语言",
-                "待翻译文本的语言代码",
+                "语言代码，如 en / auto",
                 &entry.source_language,
                 false,
-                Some(10.),
+                Some(14.),
                 window,
                 cx,
                 edit("SourceLanguage"),

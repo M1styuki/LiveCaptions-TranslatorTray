@@ -90,10 +90,15 @@ impl MainView {
 }
 
 impl MainWindow {
+    pub(crate) const MIN_SIZE: (f32, f32) = (560., 240.);
+
     pub fn show(&self) -> gpui_kit::Result<()> {
         let ui = self.clone();
-        self.window()
-            .show("实时字幕翻译", (900., 600.), move |window, cx| {
+        self.window().show(
+            "实时字幕翻译",
+            (900., 600.),
+            Self::MIN_SIZE,
+            move |window, cx| {
                 let weak = ui.as_weak();
                 let dark = super::native::is_dark(window.appearance());
                 ui.set_frame_dark(dark);
@@ -133,7 +138,8 @@ impl MainWindow {
                     applied_theme: Some((dark, ui.window().has_mica())),
                     ..Default::default()
                 }
-            })
+            },
+        )
     }
 
     pub fn hide(&self) -> gpui_kit::Result<()> {
@@ -723,144 +729,165 @@ impl MainView {
             .gap_3()
             .child(
                 h_flex()
+                    .w_full()
+                    .flex_wrap()
+                    .items_center()
+                    .justify_between()
                     .gap_2()
                     .flex_shrink_0()
                     .child(
-                        div()
+                        h_flex()
                             .flex_1()
-                            .min_w(rems(8.5))
-                            .max_w(rems(15.))
-                            .child(ring_input(
-                                "search",
-                                search_input,
-                                &search_focus,
-                                window,
+                            .min_w(rems(18.5))
+                            .max_w(rems(28.))
+                            .items_center()
+                            .gap_2()
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .debug_selector(|| "history-search".to_owned())
+                                    .child(ring_input(
+                                        "search",
+                                        search_input,
+                                        &search_focus,
+                                        window,
+                                        cx,
+                                    )),
+                            )
+                            .child(ring_button(
+                                "history-submit",
+                                Button::new("history-submit")
+                                    .small()
+                                    .icon(app_icon("original-icons/search.svg").small())
+                                    .accessibility_label("搜索")
+                                    .tooltip("提交搜索；支持 % 和 _ 通配符")
+                                    .on_click(move |_, _, _| {
+                                        let submit = submit.clone();
+                                        runtime::dispatch(move || {
+                                            submit.invoke_history_action(0, 0)
+                                        });
+                                    }),
+                                true,
                                 cx,
                             )),
                     )
-                    .child(ring_button(
-                        "history-submit",
-                        Button::new("history-submit")
-                            .small()
-                            .icon(app_icon("original-icons/search.svg").small())
-                            .accessibility_label("搜索")
-                            .tooltip("提交搜索；支持 % 和 _ 通配符")
-                            .on_click(move |_, _, _| {
-                                let submit = submit.clone();
-                                runtime::dispatch(move || submit.invoke_history_action(0, 0));
-                            }),
-                        true,
-                        cx,
-                    ))
-                    .child(div().flex_1())
                     .child(
                         h_flex()
-                            .gap_1()
+                            .flex_shrink_0()
+                            .items_center()
+                            .gap_2()
+                            .child(
+                                h_flex()
+                                    .gap_1()
+                                    .child(ghost_button(
+                                        "history-prev",
+                                        Button::new("history-prev")
+                                            .small()
+                                            .disabled(page <= 1)
+                                            .icon(app_icon("original-icons/previous.svg").small())
+                                            .accessibility_label("上一页")
+                                            .tooltip("上一页")
+                                            .on_click(move |_, _, _| {
+                                                let previous = previous.clone();
+                                                runtime::dispatch(move || {
+                                                    previous.invoke_history_requested(page - 1)
+                                                });
+                                            }),
+                                        false,
+                                        page > 1,
+                                        false,
+                                        f32::from(cx.theme().radius),
+                                        cx,
+                                    ))
+                                    .child(
+                                        div()
+                                            .px_1p5()
+                                            .text_xs()
+                                            .text_color(cx.theme().muted_foreground)
+                                            .child(format!("{page} / {}", s.history_pages)),
+                                    )
+                                    .child(ghost_button(
+                                        "history-next",
+                                        Button::new("history-next")
+                                            .small()
+                                            .disabled(page >= s.history_pages)
+                                            .icon(app_icon("original-icons/next.svg").small())
+                                            .accessibility_label("下一页")
+                                            .tooltip("下一页")
+                                            .on_click(move |_, _, _| {
+                                                let next = next.clone();
+                                                runtime::dispatch(move || {
+                                                    next.invoke_history_requested(page + 1)
+                                                });
+                                            }),
+                                        false,
+                                        page < s.history_pages,
+                                        false,
+                                        f32::from(cx.theme().radius),
+                                        cx,
+                                    )),
+                            )
+                            .child(div().w(rems(6.75)).flex_shrink_0().child(dropdown))
+                            .child(div().w(px(1.)).h_4().bg(cx.theme().border))
                             .child(ghost_button(
-                                "history-prev",
-                                Button::new("history-prev")
+                                "history-refresh",
+                                Button::new("history-refresh")
                                     .small()
-                                    .disabled(page <= 1)
-                                    .icon(app_icon("original-icons/previous.svg").small())
-                                    .accessibility_label("上一页")
-                                    .tooltip("上一页")
+                                    .icon(app_icon("original-icons/refresh.svg").small())
+                                    .accessibility_label("刷新")
+                                    .tooltip("刷新")
                                     .on_click(move |_, _, _| {
-                                        let previous = previous.clone();
+                                        let refresh = refresh.clone();
                                         runtime::dispatch(move || {
-                                            previous.invoke_history_requested(page - 1)
+                                            refresh.invoke_history_action(2, 0)
                                         });
                                     }),
                                 false,
-                                page > 1,
+                                true,
                                 false,
                                 f32::from(cx.theme().radius),
                                 cx,
                             ))
-                            .child(
-                                div()
-                                    .px_1p5()
-                                    .text_xs()
-                                    .text_color(cx.theme().muted_foreground)
-                                    .child(format!("{page} / {}", s.history_pages)),
-                            )
-                            .child(ghost_button(
-                                "history-next",
-                                Button::new("history-next")
+                            .child(ring_button(
+                                "history-export",
+                                Button::new("history-export")
                                     .small()
-                                    .disabled(page >= s.history_pages)
-                                    .icon(app_icon("original-icons/next.svg").small())
-                                    .accessibility_label("下一页")
-                                    .tooltip("下一页")
+                                    .loading(s.export_busy)
+                                    .disabled(!ready)
+                                    .icon(app_icon("original-icons/download.svg").small())
+                                    .accessibility_label("导出全部历史")
+                                    .tooltip(if s.export_busy {
+                                        "正在导出全部历史"
+                                    } else {
+                                        "导出全部历史"
+                                    })
                                     .on_click(move |_, _, _| {
-                                        let next = next.clone();
-                                        runtime::dispatch(move || {
-                                            next.invoke_history_requested(page + 1)
-                                        });
+                                        let export = export.clone();
+                                        runtime::dispatch(move || export.invoke_file_requested(3));
+                                    }),
+                                ready && !s.export_busy,
+                                cx,
+                            ))
+                            .child(ghost_button(
+                                "history-delete",
+                                Button::new("history-delete")
+                                    .small()
+                                    .disabled(!ready)
+                                    .icon(app_icon("original-icons/delete.svg").small())
+                                    .accessibility_label("全部删除")
+                                    .tooltip("全部删除")
+                                    .on_click(move |_, _, _| {
+                                        let delete = delete.clone();
+                                        runtime::dispatch(move || delete.invoke_delete_action(0));
                                     }),
                                 false,
-                                page < s.history_pages,
-                                false,
+                                ready,
+                                true,
                                 f32::from(cx.theme().radius),
                                 cx,
                             )),
-                    )
-                    .child(div().w(rems(6.75)).flex_shrink_0().child(dropdown))
-                    .child(div().w(px(1.)).h_4().bg(cx.theme().border))
-                    .child(ghost_button(
-                        "history-refresh",
-                        Button::new("history-refresh")
-                            .small()
-                            .icon(app_icon("original-icons/refresh.svg").small())
-                            .accessibility_label("刷新")
-                            .tooltip("刷新")
-                            .on_click(move |_, _, _| {
-                                let refresh = refresh.clone();
-                                runtime::dispatch(move || refresh.invoke_history_action(2, 0));
-                            }),
-                        false,
-                        true,
-                        false,
-                        f32::from(cx.theme().radius),
-                        cx,
-                    ))
-                    .child(ring_button(
-                        "history-export",
-                        Button::new("history-export")
-                            .small()
-                            .loading(s.export_busy)
-                            .disabled(!ready)
-                            .icon(app_icon("original-icons/download.svg").small())
-                            .accessibility_label("导出全部历史")
-                            .tooltip(if s.export_busy {
-                                "正在导出全部历史"
-                            } else {
-                                "导出全部历史"
-                            })
-                            .on_click(move |_, _, _| {
-                                let export = export.clone();
-                                runtime::dispatch(move || export.invoke_file_requested(3));
-                            }),
-                        ready && !s.export_busy,
-                        cx,
-                    ))
-                    .child(ghost_button(
-                        "history-delete",
-                        Button::new("history-delete")
-                            .small()
-                            .disabled(!ready)
-                            .icon(app_icon("original-icons/delete.svg").small())
-                            .accessibility_label("全部删除")
-                            .tooltip("全部删除")
-                            .on_click(move |_, _, _| {
-                                let delete = delete.clone();
-                                runtime::dispatch(move || delete.invoke_delete_action(0));
-                            }),
-                        false,
-                        ready,
-                        true,
-                        f32::from(cx.theme().radius),
-                        cx,
-                    )),
+                    ),
             )
             .child(
                 section_card(cx)

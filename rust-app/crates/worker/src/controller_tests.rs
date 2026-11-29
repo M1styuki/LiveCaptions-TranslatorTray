@@ -1351,10 +1351,36 @@ fn redesigned_ui_controls_and_delete_dialog_work() {
 
     ui.set_page(2);
     redraw(&mut window, 900., 600.);
+    let search = window.debug_bounds("history-search").unwrap();
     let history_size = window.debug_bounds("history-size").unwrap();
+    assert!(
+        search.size.width >= px(240.),
+        "history search input must fit placeholder without truncation: {search:?}"
+    );
     assert!(
         history_size.size.width >= px(100.),
         "100/页 dropdown must be wide enough: {history_size:?}"
+    );
+    assert!(
+        search.right() <= px(900.)
+            && history_size.right() <= px(900.)
+            && (search.top() - history_size.top()).abs() <= px(4.),
+        "history toolbar should stay on one row at 900px: search={search:?}, size={history_size:?}"
+    );
+    redraw(&mut window, 560., 420.);
+    let narrow_search = window.debug_bounds("history-search").unwrap();
+    let narrow_size = window.debug_bounds("history-size").unwrap();
+    assert!(
+        narrow_search.size.width >= px(240.),
+        "narrow history search input must still fit placeholder: {narrow_search:?}"
+    );
+    assert!(
+        narrow_size.size.width >= px(100.),
+        "narrow 100/页 dropdown must keep width: {narrow_size:?}"
+    );
+    assert!(
+        narrow_search.right() <= px(560.) && narrow_size.right() <= px(560.),
+        "wrapped history toolbar must stay inside 560px min width: search={narrow_search:?}, size={narrow_size:?}"
     );
     ui.set_delete_confirm(true);
     redraw(&mut window, 800., 420.);
