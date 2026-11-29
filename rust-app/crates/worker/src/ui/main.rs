@@ -361,7 +361,7 @@ fn sidebar(
     let nav_w = px(smooth_value(
         "lc-main-nav-w",
         target_w,
-        Duration::from_millis(250),
+        Duration::from_millis(200),
         window,
         cx,
     ));

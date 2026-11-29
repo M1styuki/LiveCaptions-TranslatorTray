@@ -193,7 +193,7 @@ impl Render for ApiView {
         let sidebar_width = px(super::motion::smooth_value(
             "lc-api-nav-w",
             target_sidebar,
-            std::time::Duration::from_millis(250),
+            std::time::Duration::from_millis(200),
             window,
             cx,
         ));

@@ -31,13 +31,10 @@ pub fn smooth_spring(
     window: &mut Window,
     cx: &mut App,
 ) -> Pixels {
-    spring(
-        id,
-        target,
-        cx.theme().motion_tokens().spring_move,
-        window,
-        cx,
-    )
+    let policy = Spring::new(Duration::from_millis(220))
+        .with_damping(0.90)
+        .with_epsilon(0.1);
+    spring(id, target, policy, window, cx)
 }
 
 pub fn smooth_switch_spring(
@@ -252,7 +249,7 @@ pub fn entrance(id: impl Into<ElementId>, content: impl IntoElement) -> impl Int
             .child(content)
             .with_animation(
                 id,
-                Animation::new(Duration::from_millis(240)).with_easing(ease_out_cubic),
+                Animation::new(Duration::from_millis(190)).with_easing(ease_out_cubic),
                 |div, t| div.opacity(t).top(px(12. * (1. - t))),
             ),
     )
@@ -271,7 +268,7 @@ pub fn slide_entrance(
             .child(content)
             .with_animation(
                 id,
-                Animation::new(Duration::from_millis(270)).with_easing(ease_out_cubic),
+                Animation::new(Duration::from_millis(215)).with_easing(ease_out_cubic),
                 move |div, t| div.opacity(t).left(px(offset_x * (1. - t))),
             ),
     )
