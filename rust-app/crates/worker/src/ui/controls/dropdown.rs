@@ -148,7 +148,7 @@ impl Dropdowns {
                 is_open,
                 open_border,
                 radius,
-                Duration::from_millis(175),
+                Duration::from_millis(150),
             ))
             .child(
                 canvas(
@@ -369,7 +369,7 @@ impl Dropdowns {
                             true,
                             open_border,
                             option_radius,
-                            Duration::from_millis(110),
+                            Duration::from_millis(100),
                         ))
                     })
                     .child(
@@ -492,7 +492,7 @@ impl Dropdowns {
                                 .child(Scrollbar::vertical(&self.menu_scroll))
                                 .with_animation(
                                     SharedString::from(format!("{id}-open")),
-                                    Animation::new(Duration::from_millis(185))
+                                    Animation::new(Duration::from_millis(160))
                                         .with_easing(ease_out_cubic),
                                     move |d, t| {
                                         d.opacity(t)
@@ -507,13 +507,13 @@ impl Dropdowns {
         } else {
             let expired =
                 self.closing.borrow().as_ref().is_some_and(|c| {
-                    c.id == id && c.started.elapsed() >= Duration::from_millis(140)
+                    c.id == id && c.started.elapsed() >= Duration::from_millis(120)
                 });
             if expired {
                 *self.closing.borrow_mut() = None;
             }
             if let Some(closing) = self.closing.borrow().as_ref().filter(|c| c.id == id) {
-                if closing.started.elapsed() >= Duration::from_millis(130) {
+                if closing.started.elapsed() >= Duration::from_millis(110) {
                     window.request_animation_frame();
                 }
                 let accent = cx.theme().accent;
@@ -581,7 +581,7 @@ impl Dropdowns {
                                     .child(v_flex().children(fade_items))
                                     .with_animation(
                                         SharedString::from(format!("{id}-close-{}", closing.seq)),
-                                        Animation::new(Duration::from_millis(130))
+                                        Animation::new(Duration::from_millis(110))
                                             .with_easing(ease_in_out_cubic),
                                         move |d, t| {
                                             d.opacity(1. - t)
