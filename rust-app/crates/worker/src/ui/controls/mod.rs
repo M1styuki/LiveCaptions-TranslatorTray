@@ -274,7 +274,7 @@ pub fn animated_chevron(id: impl Into<ElementId>, color: Hsla, up: bool) -> impl
     let id: ElementId = id.into();
     canvas(
         move |_, window, cx| {
-            let duration = Duration::from_millis(170);
+            let duration = Duration::from_millis(150);
             smooth_value(
                 (id.clone(), "chevron"),
                 if up { 1. } else { 0. },

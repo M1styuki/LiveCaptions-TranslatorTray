@@ -43,7 +43,7 @@ pub fn smooth_switch_spring(
     window: &mut Window,
     cx: &mut App,
 ) -> Pixels {
-    let policy = Spring::new(Duration::from_millis(250))
+    let policy = Spring::new(Duration::from_millis(240))
         .with_damping(0.85)
         .with_epsilon(0.1);
     spring(id, target, policy, window, cx)

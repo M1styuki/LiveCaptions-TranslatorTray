@@ -148,7 +148,7 @@ impl Dropdowns {
                 is_open,
                 open_border,
                 radius,
-                Duration::from_millis(150),
+                Duration::from_millis(140),
             ))
             .child(
                 canvas(
@@ -492,7 +492,7 @@ impl Dropdowns {
                                 .child(Scrollbar::vertical(&self.menu_scroll))
                                 .with_animation(
                                     SharedString::from(format!("{id}-open")),
-                                    Animation::new(Duration::from_millis(160))
+                                    Animation::new(Duration::from_millis(140))
                                         .with_easing(ease_out_cubic),
                                     move |d, t| {
                                         d.opacity(t)
