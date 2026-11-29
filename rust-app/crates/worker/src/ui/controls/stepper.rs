@@ -7,8 +7,7 @@ use super::{Edit, Fields, control_highlight};
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, h_flex};
 use gpui_kit::{
     AnyElement, Context, ElementId, InteractiveElement as _, IntoElement as _, MouseButton,
-    ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled as _, Window, px,
-    rems,
+    ParentElement as _, Styled as _, Window, px, rems,
 };
 use std::{rc::Rc, time::Duration};
 
@@ -17,7 +16,6 @@ pub fn number_stepper<T: 'static>(
     fields: &mut Fields,
     id: &'static str,
     title: &'static str,
-    hint: &'static str,
     value: &str,
     int: Option<(i32, i32)>,
     window: &mut Window,
@@ -68,7 +66,6 @@ pub fn number_stepper<T: 'static>(
     let wheel_focus = focus.clone();
     let key = step.clone();
     let focused = focus.is_focused(window);
-    let hint_text: SharedString = hint.to_owned().into();
     let radius = f32::from(cx.theme().radius);
     let focus_border = cx.theme().ring;
 
@@ -100,9 +97,6 @@ pub fn number_stepper<T: 'static>(
             radius,
             Duration::from_millis(130),
         ))
-        .tooltip(move |window, cx| {
-            gpui_kit::component::tooltip::Tooltip::new(hint_text.clone()).build(window, cx)
-        })
         .on_key_down(move |event, _, cx| {
             if event.keystroke.key == "up" || event.keystroke.key == "down" {
                 let key = key.clone();
@@ -129,8 +123,6 @@ pub fn number_stepper<T: 'static>(
         .children([1, -1].map(|delta| {
             let step = step.clone();
             let focus = focus.clone();
-            let tooltip_text: SharedString =
-                format!("{}{title}", if delta > 0 { "增加" } else { "减少" }).into();
             let held = held.clone();
             let pressed = held.clone();
             let released = held.clone();
@@ -151,9 +143,6 @@ pub fn number_stepper<T: 'static>(
                 cx.theme().secondary_active,
                 offset_radius(radius, 3.),
             )
-            .tooltip(move |window, cx| {
-                gpui_kit::component::tooltip::Tooltip::new(tooltip_text.clone()).build(window, cx)
-            })
             .child(
                 Icon::new(if delta > 0 {
                     IconName::ChevronUp

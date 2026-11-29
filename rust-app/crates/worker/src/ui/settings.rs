@@ -34,7 +34,6 @@ impl MainView {
             &s.selected_service,
             SERVICES.map(String::from).to_vec(),
             None,
-            "当前翻译服务；DeepSeek 使用 OpenAI 兼容接口",
             window,
             cx,
             move |_, value| set(&service_ui, "ApiName", value),
@@ -61,7 +60,6 @@ impl MainView {
             &s.selected_language,
             LANGUAGES.map(String::from).to_vec(),
             Some(language_input),
-            "译文语言代码，如 zh-CN",
             window,
             cx,
             move |_, value| set(&lang, "TargetLanguage", value),
@@ -90,7 +88,6 @@ impl MainView {
             &mut self.fields,
             "sentences",
             "悬浮字幕前文句数",
-            "保留显示的前文句数：0–6",
             &sentences_text,
             Some((0, 6)),
             window,
@@ -117,7 +114,6 @@ impl MainView {
                 &mut self.fields,
                 "contexts",
                 "上下文句数",
-                "翻译上下文句数：1–10",
                 &contexts_text,
                 Some((1, 10)),
                 window,
@@ -154,7 +150,6 @@ impl MainView {
                             "configure-api",
                             "翻译服务与提示词配置",
                             "管理各翻译服务的接口地址、密钥与模型提示词",
-                            "打开翻译服务与提示词设置",
                             cx,
                             move || api_ui.invoke_api_requested(),
                         ),
@@ -196,21 +191,10 @@ impl MainView {
             setting_row(
                 "上下文翻译",
                 "向翻译服务提供前文；模型服务会使用更多 token。",
-                win11_switch(
-                    "context-aware",
-                    aware,
-                    if aware {
-                        "上下文翻译：已开启"
-                    } else {
-                        "上下文翻译：已关闭"
-                    },
-                    "上下文翻译",
-                    cx,
-                    move |next| {
-                        let config = config.clone();
-                        runtime::dispatch(move || set(&config, "ContextAware", next));
-                    },
-                ),
+                win11_switch("context-aware", aware, "上下文翻译", cx, move |next| {
+                    let config = config.clone();
+                    runtime::dispatch(move || set(&config, "ContextAware", next));
+                }),
                 cx,
             ),
         ];
@@ -249,11 +233,6 @@ impl MainView {
                         win11_switch(
                             "system-captions",
                             !hidden,
-                            if !hidden {
-                                "显示系统字幕：已开启"
-                            } else {
-                                "显示系统字幕：已关闭"
-                            },
                             "显示系统字幕",
                             cx,
                             move |_| {
@@ -271,11 +250,6 @@ impl MainView {
                         win11_switch(
                             "latency",
                             latency_checked,
-                            if latency_checked {
-                                "显示翻译延迟：已开启"
-                            } else {
-                                "显示翻译延迟：已关闭"
-                            },
                             "显示翻译延迟",
                             cx,
                             move |next| {
@@ -288,21 +262,10 @@ impl MainView {
                     setting_row(
                         "开机自启动",
                         "登录 Windows 后驻留托盘；字幕需手动开启。",
-                        win11_switch(
-                            "autostart",
-                            checked,
-                            if checked {
-                                "开机自启动：已开启"
-                            } else {
-                                "开机自启动：已关闭"
-                            },
-                            "开机自启动",
-                            cx,
-                            move |next| {
-                                let autostart = autostart.clone();
-                                runtime::dispatch(move || autostart.invoke_autostart_changed(next));
-                            },
-                        ),
+                        win11_switch("autostart", checked, "开机自启动", cx, move |next| {
+                            let autostart = autostart.clone();
+                            runtime::dispatch(move || autostart.invoke_autostart_changed(next));
+                        }),
                         cx,
                     ),
                 ],

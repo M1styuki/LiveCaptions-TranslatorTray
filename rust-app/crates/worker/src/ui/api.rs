@@ -2,7 +2,7 @@ use super::{
     Weak,
     controls::*,
     model::{ApiState, ApiWindow},
-    motion::{SmoothScroll, slide_entrance},
+    motion::{SmoothScroll, Toast, render_toast, slide_entrance},
     runtime,
     theme::sync_theme,
 };
@@ -14,6 +14,7 @@ use gpui_kit::{
     ScrollHandle, SharedString, Styled as _, Window, div, point, prelude::FluentBuilder as _, px,
     rems,
 };
+use std::time::Duration;
 
 #[derive(Default)]
 pub(super) struct ApiView {
@@ -26,6 +27,59 @@ pub(super) struct ApiView {
     nav_smooth_scroll: SmoothScroll,
     last_editor: Option<(i32, i32)>,
     applied_theme: Option<(bool, bool)>,
+    last_message: String,
+    toast: Option<Toast>,
+    toast_seq: u64,
+}
+
+fn is_inline_api_validation(message: &str) -> bool {
+    message.starts_with("温度必须")
+        || message.starts_with("保留时间必须")
+        || message.contains("提示词")
+        || message.contains("Prompt")
+}
+
+impl ApiView {
+    fn show_toast(&mut self, text: String, is_error: bool, cx: &mut Context<Self>) {
+        self.toast_seq = self.toast_seq.wrapping_add(1);
+        let seq = self.toast_seq;
+        self.toast = Some(Toast {
+            text,
+            is_error,
+            seq,
+            closing: false,
+        });
+        let wait_ms = if is_error { 4500 } else { 3000 };
+        cx.spawn(async move |this, cx| {
+            cx.background_executor()
+                .timer(Duration::from_millis(wait_ms))
+                .await;
+            let alive = this
+                .update(cx, |view, cx| {
+                    if let Some(t) = view.toast.as_mut().filter(|t| t.seq == seq) {
+                        t.closing = true;
+                        cx.notify();
+                        true
+                    } else {
+                        false
+                    }
+                })
+                .unwrap_or(false);
+            if !alive {
+                return;
+            }
+            cx.background_executor()
+                .timer(Duration::from_millis(170))
+                .await;
+            let _ = this.update(cx, |view, cx| {
+                if view.toast.as_ref().is_some_and(|t| t.seq == seq) {
+                    view.toast = None;
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
 }
 
 impl ApiWindow {
@@ -88,6 +142,20 @@ impl Render for ApiView {
             return div();
         };
         let s = ui.state();
+        if s.message != self.last_message {
+            self.last_message = s.message.clone();
+            if !s.message.is_empty()
+                && s.message != "正在加载模型…"
+                && !is_inline_api_validation(&s.message)
+            {
+                let err = s.message.contains("失败")
+                    || s.message.contains("无效")
+                    || s.message.contains("仍保留")
+                    || s.message.contains("无法")
+                    || s.message.contains("至少保留");
+                self.show_toast(s.message.clone(), err, cx);
+            }
+        }
         let theme_key = (s.frame_dark, ui.window().has_mica());
         if self.applied_theme != Some(theme_key) {
             self.applied_theme = Some(theme_key);
@@ -218,16 +286,10 @@ impl Render for ApiView {
                             }),
                     ),
             )
-            .when(!s.message.is_empty(), |d| {
-                let err = s.message.contains("失败")
-                    || s.message.contains("无效")
-                    || s.message.contains("仍保留");
-                d.child(if err {
-                    Alert::warning("api-message", s.message.clone()).small()
-                } else {
-                    Alert::info("api-message", s.message.clone()).small()
-                })
-            });
+            .when(
+                !s.message.is_empty() && is_inline_api_validation(&s.message),
+                |d| d.child(Alert::warning("api-message", s.message.clone()).small()),
+            );
 
         if s.section == 0 {
             content = content.child(self.prompt(&s, &ui, window, cx));
@@ -265,6 +327,9 @@ impl Render for ApiView {
                     ))),
             )
             .child(grip())
+            .when_some(self.toast.as_ref(), |d, toast| {
+                d.child(render_toast(toast, cx))
+            })
     }
 }
 
@@ -387,7 +452,6 @@ impl ApiView {
                         Button::new("new-config")
                             .small()
                             .label("新建")
-                            .tooltip("新增此服务的配置")
                             .on_click(move |_, _, _| {
                                 let new_cb = new_cb.clone();
                                 runtime::dispatch(move || new_cb());
@@ -401,7 +465,6 @@ impl ApiView {
                             .small()
                             .disabled(entry.config_count <= 1)
                             .label("删除")
-                            .tooltip("删除当前配置；每项服务至少保留一项")
                             .on_click(move |_, _, _| {
                                 let del_cb = del_cb.clone();
                                 runtime::dispatch(move || del_cb());
@@ -447,7 +510,6 @@ impl ApiView {
                 &entry.model_name,
                 models,
                 Some(field),
-                "选择或输入 LMStudio 模型标识",
                 window,
                 cx,
                 move |index, _| models_ui.invoke_editor_action(section, 3, index as i32),
@@ -477,7 +539,6 @@ impl ApiView {
                                     } else {
                                         "加载模型"
                                     })
-                                    .tooltip("从 LMStudio 获取可用模型")
                                     .on_click(move |_, _, _| {
                                         let load_cb = load_cb.clone();
                                         runtime::dispatch(move || load_cb());
@@ -605,7 +666,6 @@ impl ApiView {
                         &mut self.fields,
                         "Temperature",
                         "温度",
-                        "控制译文随机性；数值越低越稳定",
                         &entry.temperature_text,
                         None,
                         window,

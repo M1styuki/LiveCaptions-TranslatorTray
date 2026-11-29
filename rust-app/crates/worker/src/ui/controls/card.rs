@@ -2,8 +2,7 @@ use super::super::{motion::pointer_feedback_corners, runtime, shape::ContinuousC
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, h_flex, v_flex};
 use gpui_kit::{
     App, Corners, Div, ElementId, FontWeight, InteractiveElement as _, IntoElement, KeyDownEvent,
-    ParentElement as _, Pixels, Role, SharedString, StatefulInteractiveElement as _, Styled as _,
-    div, px,
+    ParentElement as _, Pixels, Role, StatefulInteractiveElement as _, Styled as _, div, px,
 };
 use std::rc::Rc;
 
@@ -122,14 +121,12 @@ pub fn navigation_row(
     id: &'static str,
     title: &'static str,
     description: &'static str,
-    hint: &'static str,
     cx: &App,
     on_click: impl Fn() + 'static,
 ) -> CardItem {
     let callback = Rc::new(on_click);
     let click_cb = callback.clone();
     let key_cb = callback;
-    let hint_text: SharedString = hint.to_owned().into();
     let hover_fill = cx.theme().accent.opacity(0.65);
     let press_fill = cx.theme().accent;
     let fg = cx.theme().foreground;
@@ -173,9 +170,6 @@ pub fn navigation_row(
                 .child(div().text_xs().text_color(muted).child(description)),
         )
         .child(Icon::new(IconName::ChevronRight).small().text_color(muted))
-        .tooltip(move |window, cx| {
-            gpui_kit::component::tooltip::Tooltip::new(hint_text.clone()).build(window, cx)
-        })
         .on_click(move |_, _, cx| {
             cx.stop_propagation();
             let cb = click_cb.clone();

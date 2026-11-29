@@ -6,8 +6,8 @@ use super::{
     controls::*,
     model::{HistoryItem, MainState, MainWindow},
     motion::{
-        SmoothScroll, entrance, expand_progress, pointer_feedback, reveal_row, smooth_spring,
-        smooth_value,
+        SmoothScroll, Toast, entrance, expand_progress, pointer_feedback, render_toast, reveal_row,
+        smooth_spring, smooth_value,
     },
     runtime,
     shape::{ContinuousCorners as _, offset_radius, paint_fill},
@@ -39,6 +39,54 @@ pub(super) struct MainView {
     last_page: Option<i32>,
     applied_theme: Option<(bool, bool)>,
     delete_focus: Option<(FocusHandle, FocusHandle)>,
+    last_export_msg: String,
+    last_delete_msg: String,
+    last_data_notice: String,
+    toast: Option<Toast>,
+    toast_seq: u64,
+}
+
+impl MainView {
+    fn show_toast(&mut self, text: String, is_error: bool, cx: &mut Context<Self>) {
+        self.toast_seq = self.toast_seq.wrapping_add(1);
+        let seq = self.toast_seq;
+        self.toast = Some(Toast {
+            text,
+            is_error,
+            seq,
+            closing: false,
+        });
+        let wait_ms = if is_error { 4500 } else { 3000 };
+        cx.spawn(async move |this, cx| {
+            cx.background_executor()
+                .timer(Duration::from_millis(wait_ms))
+                .await;
+            let alive = this
+                .update(cx, |view, cx| {
+                    if let Some(t) = view.toast.as_mut().filter(|t| t.seq == seq) {
+                        t.closing = true;
+                        cx.notify();
+                        true
+                    } else {
+                        false
+                    }
+                })
+                .unwrap_or(false);
+            if !alive {
+                return;
+            }
+            cx.background_executor()
+                .timer(Duration::from_millis(170))
+                .await;
+            let _ = this.update(cx, |view, cx| {
+                if view.toast.as_ref().is_some_and(|t| t.seq == seq) {
+                    view.toast = None;
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
 }
 
 impl MainWindow {
@@ -100,6 +148,35 @@ impl Render for MainView {
             return div();
         };
         let s = ui.state();
+        if s.export_message != self.last_export_msg {
+            self.last_export_msg = s.export_message.clone();
+            if !s.export_message.is_empty() {
+                let err = s.export_message.contains("未完成")
+                    || s.export_message.contains("失败")
+                    || s.export_message.contains("不会被覆盖");
+                self.show_toast(s.export_message.clone(), err, cx);
+            }
+        }
+        if s.delete_message != self.last_delete_msg {
+            self.last_delete_msg = s.delete_message.clone();
+            if !s.delete_message.is_empty() {
+                let err = s.delete_message.contains("未完成") || s.delete_message.contains("失败");
+                self.show_toast(s.delete_message.clone(), err, cx);
+            }
+        }
+        if s.data_message != self.last_data_notice {
+            self.last_data_notice = s.data_message.clone();
+            if !s.retry_save
+                && !s.data_message.is_empty()
+                && s.data_message != "设置已保存。"
+                && s.data_message != "正在载入设置与历史…"
+            {
+                let err = s.data_message.contains("失败")
+                    || s.data_message.contains("无法")
+                    || s.data_message.contains("未完成");
+                self.show_toast(s.data_message.clone(), err, cx);
+            }
+        }
         let theme_key = (s.frame_dark, ui.window().has_mica());
         if self.applied_theme != Some(theme_key) {
             self.applied_theme = Some(theme_key);
@@ -156,8 +233,7 @@ impl Render for MainView {
         let title_ui = ui.clone();
         let compact = window.viewport_size().width < px(620.);
 
-        let show_data_banner =
-            s.retry_save || (!s.data_message.is_empty() && s.data_message != "设置已保存。");
+        let show_data_banner = s.retry_save || s.data_message == "正在载入设置与历史…";
 
         let right_pane = v_flex()
             .flex_1()
@@ -250,6 +326,9 @@ impl Render for MainView {
             if modal_alpha > 0.005 {
                 layout = layout.child(delete_dialog_fade(modal_alpha, cx));
             }
+        }
+        if let Some(toast) = &self.toast {
+            layout = layout.child(render_toast(toast, cx));
         }
         layout
     }
@@ -580,7 +659,6 @@ impl MainView {
             &size,
             sizes.map(|n| format!("{n}/页")).to_vec(),
             None,
-            "每页条数",
             window,
             cx,
             move |index, _| size_ui.invoke_history_action(3, sizes[index]),
@@ -784,24 +862,6 @@ impl MainView {
                         cx,
                     )),
             )
-            .when(!s.export_message.is_empty(), |d| {
-                let err = s.export_message.contains("未完成")
-                    || s.export_message.contains("失败")
-                    || s.export_message.contains("不会被覆盖");
-                d.child(if err {
-                    Alert::warning("history-export-msg", s.export_message.clone()).small()
-                } else {
-                    Alert::info("history-export-msg", s.export_message.clone()).small()
-                })
-            })
-            .when(!s.delete_message.is_empty(), |d| {
-                let err = s.delete_message.contains("未完成") || s.delete_message.contains("失败");
-                d.child(if err {
-                    Alert::error("history-delete-msg", s.delete_message.clone()).small()
-                } else {
-                    Alert::info("history-delete-msg", s.delete_message.clone()).small()
-                })
-            })
             .child(
                 section_card(cx)
                     .flex_1()

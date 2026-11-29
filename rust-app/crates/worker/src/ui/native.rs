@@ -31,6 +31,7 @@ pub struct WindowState {
     hwnd: Cell<Option<usize>>,
     mica: Cell<bool>,
     visible: Cell<bool>,
+    topmost: Cell<Option<bool>>,
     size: Cell<Option<Size<Pixels>>>,
     close: RefCell<Option<Close>>,
     bounds_changed: RefCell<Option<BoundsChanged>>,
@@ -164,6 +165,7 @@ impl WindowState {
             }
             self.hwnd.set(None);
             self.mica.set(false);
+            self.topmost.set(None);
         } else if let Some(hwnd) = self.native() {
             unsafe {
                 let _ = ShowWindow(hwnd, SW_HIDE);
@@ -176,6 +178,13 @@ impl WindowState {
     }
 
     pub fn set_topmost(&self, value: bool) {
+        if self.topmost.get() == Some(value) {
+            return;
+        }
+        if self.topmost.get().is_none() && !value {
+            self.topmost.set(Some(false));
+            return;
+        }
         if let Some(hwnd) = self.native() {
             unsafe {
                 let _ = SetWindowPos(
@@ -188,6 +197,7 @@ impl WindowState {
                     SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE,
                 );
             }
+            self.topmost.set(Some(value));
         }
     }
 

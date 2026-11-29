@@ -1,4 +1,4 @@
-use super::super::motion::{smooth_spring, smooth_value};
+use super::super::motion::{smooth_switch_spring, smooth_value};
 use gpui_kit::component::{ActiveTheme as _, h_flex};
 use gpui_kit::{
     App, BorderStyle, Bounds, ElementId, Entity, InteractiveElement as _, IntoElement, MouseButton,
@@ -18,7 +18,6 @@ struct SwitchPointerState {
 pub fn win11_switch(
     id: impl Into<ElementId>,
     checked: bool,
-    tooltip: &'static str,
     aria_label: &'static str,
     cx: &App,
     on_change: impl Fn(bool) + 'static,
@@ -68,9 +67,6 @@ pub fn win11_switch(
         .role(Role::Switch)
         .aria_selected(checked)
         .aria_label(aria_label)
-        .tooltip(move |window, cx| {
-            gpui_kit::component::tooltip::Tooltip::new(tooltip).build(window, cx)
-        })
         .child(
             canvas(
                 move |_, window, cx| {
@@ -82,25 +78,25 @@ pub fn win11_switch(
                     let hover = smooth_value(
                         (hover_id.clone(), "sw-hover"),
                         if s.hovered { 1. } else { 0. },
-                        Duration::from_millis(160),
+                        Duration::from_millis(130),
                         window,
                         cx,
                     );
                     let press = smooth_value(
                         (press_id.clone(), "sw-press"),
                         if s.pressed { 1. } else { 0. },
-                        Duration::from_millis(110),
+                        Duration::from_millis(90),
                         window,
                         cx,
                     );
                     let stretch = smooth_value(
                         (stretch_id.clone(), "sw-stretch"),
                         if s.pressed { 1. } else { 0. },
-                        Duration::from_millis(130),
+                        Duration::from_millis(105),
                         window,
                         cx,
                     );
-                    let slide = f32::from(smooth_spring(
+                    let slide = f32::from(smooth_switch_spring(
                         (slide_id.clone(), "sw-slide"),
                         px(if checked { 100. } else { 0. }),
                         window,
@@ -109,7 +105,7 @@ pub fn win11_switch(
                     let on_mix = smooth_value(
                         (on_id.clone(), "sw-on"),
                         if checked { 1. } else { 0. },
-                        Duration::from_millis(220),
+                        Duration::from_millis(175),
                         window,
                         cx,
                     );

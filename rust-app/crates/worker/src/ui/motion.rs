@@ -1,10 +1,12 @@
-use gpui_kit::base::animation::ease_out_cubic;
-use gpui_kit::base::{Transition, TransitionId, spring, transition};
-use gpui_kit::component::{ActiveTheme as _, v_flex};
+use super::shape::ContinuousCorners as _;
+use gpui_kit::base::animation::{ease_in_out_cubic, ease_out_cubic};
+use gpui_kit::base::{Spring, Transition, TransitionId, spring, transition};
+use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
 use gpui_kit::{
-    Animation, AnimationExt as _, App, Div, ElementId, Entity, Hsla, InteractiveElement as _,
-    IntoElement, MouseButton, ParentElement as _, Pixels, ScrollEvent, ScrollHandle, Stateful,
-    StatefulInteractiveElement as _, Styled as _, Window, canvas, div, point, px,
+    Animation, AnimationExt as _, AnyElement, App, Div, ElementId, Entity, Hsla,
+    InteractiveElement as _, IntoElement, MouseButton, ParentElement as _, Pixels, ScrollEvent,
+    ScrollHandle, SharedString, Stateful, StatefulInteractiveElement as _, Styled as _, Window,
+    canvas, deferred, div, fill, point, px,
 };
 use std::{
     cell::RefCell,
@@ -36,6 +38,89 @@ pub fn smooth_spring(
         window,
         cx,
     )
+}
+
+pub fn smooth_switch_spring(
+    id: impl Into<TransitionId>,
+    target: Pixels,
+    window: &mut Window,
+    cx: &mut App,
+) -> Pixels {
+    let policy = Spring::new(Duration::from_millis(220))
+        .with_damping(0.85)
+        .with_epsilon(0.1);
+    spring(id, target, policy, window, cx)
+}
+
+#[derive(Clone)]
+pub struct Toast {
+    pub text: String,
+    pub is_error: bool,
+    pub seq: u64,
+    pub closing: bool,
+}
+
+pub fn render_toast(toast: &Toast, cx: &App) -> AnyElement {
+    let radius = f32::from(cx.theme().radius_lg);
+    let dot_color = if toast.is_error {
+        cx.theme().danger
+    } else {
+        cx.theme().primary
+    };
+    let card = h_flex()
+        .relative()
+        .items_center()
+        .gap_2()
+        .px_3p5()
+        .py_2()
+        .max_w(px(440.))
+        .rounded(cx.theme().radius_lg)
+        .contour(Some(cx.theme().popover), Some(cx.theme().border), radius)
+        .shadow_md()
+        .child(
+            canvas(
+                |_, _, _| (),
+                move |bounds, _, window, _| {
+                    window.paint_quad(fill(bounds, dot_color).corner_radii(px(4.)));
+                },
+            )
+            .size(px(8.))
+            .flex_shrink_0(),
+        )
+        .child(
+            div()
+                .min_w_0()
+                .text_sm()
+                .text_color(cx.theme().popover_foreground)
+                .child(toast.text.clone()),
+        );
+
+    let animated = if toast.closing {
+        card.with_animation(
+            SharedString::from(format!("toast-out-{}", toast.seq)),
+            Animation::new(Duration::from_millis(160)).with_easing(ease_in_out_cubic),
+            |d, t| d.opacity(1. - t).top(px(6. * t)),
+        )
+    } else {
+        card.with_animation(
+            SharedString::from(format!("toast-in-{}", toast.seq)),
+            Animation::new(Duration::from_millis(200)).with_easing(ease_out_cubic),
+            |d, t| d.opacity(t).top(px(10. * (1. - t))),
+        )
+    };
+
+    deferred(
+        div()
+            .absolute()
+            .bottom(px(20.))
+            .left_0()
+            .w_full()
+            .flex()
+            .justify_center()
+            .child(animated),
+    )
+    .with_priority(4)
+    .into_any_element()
 }
 
 #[derive(Default, Clone, Copy)]

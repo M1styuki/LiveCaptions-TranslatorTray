@@ -100,7 +100,6 @@ impl Dropdowns {
         value: &str,
         values: Vec<String>,
         edit: Option<Input>,
-        hint: &str,
         window: &Window,
         cx: &App,
         select: impl Fn(usize, String) + 'static,
@@ -149,7 +148,7 @@ impl Dropdowns {
                 is_open,
                 open_border,
                 radius,
-                Duration::from_millis(220),
+                Duration::from_millis(175),
             ))
             .child(
                 canvas(
@@ -370,7 +369,7 @@ impl Dropdowns {
                             true,
                             open_border,
                             option_radius,
-                            Duration::from_millis(140),
+                            Duration::from_millis(110),
                         ))
                     })
                     .child(
@@ -493,7 +492,7 @@ impl Dropdowns {
                                 .child(Scrollbar::vertical(&self.menu_scroll))
                                 .with_animation(
                                     SharedString::from(format!("{id}-open")),
-                                    Animation::new(Duration::from_millis(230))
+                                    Animation::new(Duration::from_millis(185))
                                         .with_easing(ease_out_cubic),
                                     move |d, t| {
                                         d.opacity(t)
@@ -508,13 +507,13 @@ impl Dropdowns {
         } else {
             let expired =
                 self.closing.borrow().as_ref().is_some_and(|c| {
-                    c.id == id && c.started.elapsed() >= Duration::from_millis(170)
+                    c.id == id && c.started.elapsed() >= Duration::from_millis(140)
                 });
             if expired {
                 *self.closing.borrow_mut() = None;
             }
             if let Some(closing) = self.closing.borrow().as_ref().filter(|c| c.id == id) {
-                if closing.started.elapsed() >= Duration::from_millis(160) {
+                if closing.started.elapsed() >= Duration::from_millis(130) {
                     window.request_animation_frame();
                 }
                 let accent = cx.theme().accent;
@@ -582,7 +581,7 @@ impl Dropdowns {
                                     .child(v_flex().children(fade_items))
                                     .with_animation(
                                         SharedString::from(format!("{id}-close-{}", closing.seq)),
-                                        Animation::new(Duration::from_millis(160))
+                                        Animation::new(Duration::from_millis(130))
                                             .with_easing(ease_in_out_cubic),
                                         move |d, t| {
                                             d.opacity(1. - t)
@@ -597,15 +596,6 @@ impl Dropdowns {
             }
         }
 
-        if open.is_some() {
-            control.into_any_element()
-        } else {
-            let hint: SharedString = hint.to_owned().into();
-            control
-                .tooltip(move |window, cx| {
-                    gpui_kit::component::tooltip::Tooltip::new(hint.clone()).build(window, cx)
-                })
-                .into_any_element()
-        }
+        control.into_any_element()
     }
 }
