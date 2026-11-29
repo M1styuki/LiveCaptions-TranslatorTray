@@ -4,14 +4,15 @@ use super::super::{
     shape::{ContinuousCorners as _, focus_ring_layer, offset_radius},
 };
 use super::{animated_chevron, control_highlight};
+use gpui_kit::base::animation::{ease_in_out_cubic, ease_out_cubic};
 use gpui_kit::component::{
     ActiveTheme as _, Icon, IconName, Sizable as _, h_flex, input::Input, scroll::Scrollbar, v_flex,
 };
 use gpui_kit::{
-    Animation, AnimationExt as _, AnyElement, App, Bounds, ElementId, InteractiveElement as _,
-    IntoElement, KeyDownEvent, ParentElement as _, Pixels, ScrollHandle, SharedString,
-    StatefulInteractiveElement as _, Styled as _, Window, anchored, canvas, deferred, div,
-    ease_out_quint, point, prelude::FluentBuilder as _, px, rems,
+    Anchor, Animation, AnimationExt as _, AnyElement, App, Bounds, ElementId,
+    InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _, Pixels, Point,
+    ScrollHandle, SharedString, StatefulInteractiveElement as _, Styled as _, Window, anchored,
+    canvas, deferred, div, point, prelude::FluentBuilder as _, px, rems,
 };
 use std::{
     cell::{Cell, RefCell},
@@ -23,7 +24,9 @@ use std::{
 #[derive(Clone)]
 struct ClosingMenu {
     id: &'static str,
-    origin: gpui_kit::Point<Pixels>,
+    above: bool,
+    anchor_origin: Point<Pixels>,
+    desired_height: Pixels,
     max_height: Pixels,
     width: Pixels,
     items: Vec<(String, bool, bool)>,
@@ -58,10 +61,11 @@ fn snapshot_close(
     let available = viewport_height;
     let max_height = px(336.).min(available - px(16.));
     let desired = (px(10.) + px(28.) * values.len() as f32).min(max_height);
-    let y = if bounds.bottom() + px(4.) + desired > available && bounds.origin.y > desired {
-        bounds.origin.y - px(4.) - desired
+    let above = bounds.bottom() + px(4.) + desired > available && bounds.origin.y > desired;
+    let anchor_origin = if above {
+        point(bounds.origin.x, bounds.origin.y - px(4.))
     } else {
-        bounds.bottom() + px(4.)
+        point(bounds.origin.x, bounds.bottom() + px(4.))
     };
     let seq = seq_cell.get().wrapping_add(1);
     seq_cell.set(seq);
@@ -72,7 +76,9 @@ fn snapshot_close(
         .collect();
     *closing_cell.borrow_mut() = Some(ClosingMenu {
         id,
-        origin: point(bounds.origin.x, y),
+        above,
+        anchor_origin,
+        desired_height: desired,
         max_height,
         width: bounds.size.width,
         items,
@@ -143,7 +149,7 @@ impl Dropdowns {
                 is_open,
                 open_border,
                 radius,
-                Duration::from_millis(150),
+                Duration::from_millis(220),
             ))
             .child(
                 canvas(
@@ -364,7 +370,7 @@ impl Dropdowns {
                             true,
                             open_border,
                             option_radius,
-                            Duration::from_millis(90),
+                            Duration::from_millis(140),
                         ))
                     })
                     .child(
@@ -430,15 +436,16 @@ impl Dropdowns {
             let desired = (px(10.) + px(28.) * items.len() as f32).min(max_height);
             let open_above =
                 bounds.bottom() + px(4.) + desired > available && bounds.origin.y > desired;
-            let y = if open_above {
-                bounds.origin.y - px(4.) - desired
+            let (anchor, y) = if open_above {
+                (Anchor::BottomLeft, bounds.origin.y - px(4.))
             } else {
-                bounds.bottom() + px(4.)
+                (Anchor::TopLeft, bounds.bottom() + px(4.))
             };
-            let dy = if open_above { 3. } else { -3. };
+            let dy = if open_above { 10. } else { -10. };
             control = control.child(
                 deferred(
                     anchored()
+                        .anchor(anchor)
                         .position(point(bounds.origin.x, y))
                         .snap_to_window_with_margin(px(4.))
                         .child(
@@ -449,6 +456,7 @@ impl Dropdowns {
                                 .w(bounds.size.width)
                                 .max_h(max_height)
                                 .p(px(MENU_PADDING))
+                                .overflow_hidden()
                                 .text_color(cx.theme().popover_foreground)
                                 .rounded(cx.theme().radius_lg)
                                 .contour(
@@ -485,9 +493,13 @@ impl Dropdowns {
                                 .child(Scrollbar::vertical(&self.menu_scroll))
                                 .with_animation(
                                     SharedString::from(format!("{id}-open")),
-                                    Animation::new(Duration::from_millis(115))
-                                        .with_easing(ease_out_quint()),
-                                    move |d, t| d.opacity(t).top(px(dy * (1. - t))),
+                                    Animation::new(Duration::from_millis(230))
+                                        .with_easing(ease_out_cubic),
+                                    move |d, t| {
+                                        d.opacity(t)
+                                            .top(px(dy * (1. - t)))
+                                            .max_h(desired * (0.28 + 0.72 * t))
+                                    },
                                 ),
                         ),
                 )
@@ -496,12 +508,15 @@ impl Dropdowns {
         } else {
             let expired =
                 self.closing.borrow().as_ref().is_some_and(|c| {
-                    c.id == id && c.started.elapsed() >= Duration::from_millis(90)
+                    c.id == id && c.started.elapsed() >= Duration::from_millis(170)
                 });
             if expired {
                 *self.closing.borrow_mut() = None;
             }
             if let Some(closing) = self.closing.borrow().as_ref().filter(|c| c.id == id) {
+                if closing.started.elapsed() >= Duration::from_millis(160) {
+                    window.request_animation_frame();
+                }
                 let accent = cx.theme().accent;
                 let primary = cx.theme().primary;
                 const MENU_PADDING: f32 = 5.;
@@ -536,10 +551,18 @@ impl Dropdowns {
                                 }),
                         )
                 });
+                let anchor = if closing.above {
+                    Anchor::BottomLeft
+                } else {
+                    Anchor::TopLeft
+                };
+                let close_dy = if closing.above { 6. } else { -6. };
+                let close_h = closing.desired_height;
                 control = control.child(
                     deferred(
                         anchored()
-                            .position(closing.origin)
+                            .anchor(anchor)
+                            .position(closing.anchor_origin)
                             .snap_to_window_with_margin(px(4.))
                             .child(
                                 v_flex()
@@ -559,9 +582,13 @@ impl Dropdowns {
                                     .child(v_flex().children(fade_items))
                                     .with_animation(
                                         SharedString::from(format!("{id}-close-{}", closing.seq)),
-                                        Animation::new(Duration::from_millis(85))
-                                            .with_easing(ease_out_quint()),
-                                        |d, t| d.opacity(1. - t),
+                                        Animation::new(Duration::from_millis(160))
+                                            .with_easing(ease_in_out_cubic),
+                                        move |d, t| {
+                                            d.opacity(1. - t)
+                                                .top(px(close_dy * t))
+                                                .max_h(close_h * (1. - 0.25 * t))
+                                        },
                                     ),
                             ),
                     )

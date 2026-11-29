@@ -13,6 +13,7 @@ use super::{
     shape::{ContinuousCorners as _, offset_radius, paint_fill},
     theme::sync_theme,
 };
+use gpui_kit::base::animation::ease_out_cubic;
 use gpui_kit::component::{
     ActiveTheme as _, Disableable as _, Icon, IconName, Sizable as _,
     alert::Alert,
@@ -24,8 +25,7 @@ use gpui_kit::{
     Animation, AnimationExt as _, App, Bounds, Context, Corners, Div, ElementId, FocusHandle,
     FontWeight, InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton,
     ParentElement as _, Render, ScrollHandle, SharedString, StatefulInteractiveElement as _,
-    Styled as _, Window, canvas, div, ease_out_quint, point, prelude::FluentBuilder as _, px,
-    relative, rems, size,
+    Styled as _, Window, canvas, div, point, prelude::FluentBuilder as _, px, relative, rems, size,
 };
 use std::time::Duration;
 
@@ -198,9 +198,8 @@ impl Render for MainView {
                         })
                         .with_animation(
                             SharedString::from(format!("data-banner-{}", s.data_message)),
-                            Animation::new(Duration::from_millis(130))
-                                .with_easing(ease_out_quint()),
-                            |d, t| d.opacity(t).top(px(3. * (1. - t))),
+                            Animation::new(Duration::from_millis(210)).with_easing(ease_out_cubic),
+                            |d, t| d.opacity(t).top(px(8. * (1. - t))),
                         ),
                 )
             })
@@ -235,7 +234,7 @@ impl Render for MainView {
         let modal_alpha = smooth_value(
             "delete-dialog-vis",
             if s.delete_confirm { 1. } else { 0. },
-            Duration::from_millis(if s.delete_confirm { 150 } else { 100 }),
+            Duration::from_millis(if s.delete_confirm { 250 } else { 180 }),
             window,
             cx,
         );
@@ -283,7 +282,7 @@ fn sidebar(
     let nav_w = px(smooth_value(
         "lc-main-nav-w",
         target_w,
-        Duration::from_millis(170),
+        Duration::from_millis(250),
         window,
         cx,
     ));
@@ -1127,7 +1126,7 @@ fn delete_dialog(
         .top_0()
         .left_0()
         .size_full()
-        .bg(overlay.opacity(overlay.a * alpha))
+        .bg(overlay.opacity(alpha))
         .flex()
         .items_center()
         .justify_center()
@@ -1160,7 +1159,7 @@ fn delete_dialog(
                 .p_5()
                 .gap_3()
                 .opacity(alpha)
-                .top(px(4. * (1. - alpha)))
+                .top(px(16. * (1. - alpha)))
                 .text_color(cx.theme().popover_foreground)
                 .rounded(cx.theme().radius_lg)
                 .contour(
@@ -1221,7 +1220,7 @@ fn delete_dialog_fade(alpha: f32, cx: &App) -> impl IntoElement {
         .top_0()
         .left_0()
         .size_full()
-        .bg(overlay.opacity(overlay.a * alpha))
+        .bg(overlay.opacity(alpha))
         .flex()
         .items_center()
         .justify_center()
@@ -1232,6 +1231,7 @@ fn delete_dialog_fade(alpha: f32, cx: &App) -> impl IntoElement {
                 .p_5()
                 .gap_3()
                 .opacity(alpha)
+                .top(px(16. * (1. - alpha)))
                 .text_color(cx.theme().popover_foreground)
                 .rounded(cx.theme().radius_lg)
                 .contour(

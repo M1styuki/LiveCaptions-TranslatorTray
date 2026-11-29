@@ -274,7 +274,7 @@ pub fn animated_chevron(id: impl Into<ElementId>, color: Hsla, up: bool) -> impl
     let id: ElementId = id.into();
     canvas(
         move |_, window, cx| {
-            let duration = cx.theme().motion_tokens().duration_normal;
+            let duration = Duration::from_millis(240);
             smooth_value(
                 (id.clone(), "chevron"),
                 if up { 1. } else { 0. },
@@ -365,7 +365,7 @@ pub fn nav_item(
                         smooth_value(
                             (sel_id.clone(), "nav-select"),
                             if selected { 1. } else { 0. },
-                            Duration::from_millis(160),
+                            Duration::from_millis(220),
                             window,
                             cx,
                         )

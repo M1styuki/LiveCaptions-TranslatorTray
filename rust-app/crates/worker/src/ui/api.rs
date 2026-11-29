@@ -125,7 +125,7 @@ impl Render for ApiView {
         let sidebar_width = px(super::motion::smooth_value(
             "lc-api-nav-w",
             target_sidebar,
-            std::time::Duration::from_millis(170),
+            std::time::Duration::from_millis(250),
             window,
             cx,
         ));
@@ -260,7 +260,7 @@ impl Render for ApiView {
                             "api-section-{}-{}",
                             s.section, s.active_editor.config_index
                         )),
-                        -14.,
+                        -28.,
                         scroller("api-scroll", &self.scroll, &self.smooth_scroll, content),
                     ))),
             )

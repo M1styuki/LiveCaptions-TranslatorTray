@@ -18,6 +18,7 @@ const SLIDER_HEIGHT: f32 = 28.;
 struct SliderState {
     hovered: bool,
     dragging: bool,
+    moved: bool,
 }
 
 fn slider_fraction(bounds: Bounds<Pixels>, x: Pixels) -> f32 {
@@ -74,10 +75,10 @@ pub fn win11_slider(
             let ratio = smooth_value(
                 (ElementId::from(id), "sl-pos"),
                 target_ratio,
-                if s.dragging {
+                if s.moved {
                     Duration::ZERO
                 } else {
-                    Duration::from_millis(110)
+                    Duration::from_millis(190)
                 },
                 window,
                 cx,
@@ -85,7 +86,7 @@ pub fn win11_slider(
             let core_t = smooth_value(
                 (ElementId::from(id), "sl-core"),
                 if s.hovered || s.dragging { 1. } else { 0. },
-                Duration::from_millis(110),
+                Duration::from_millis(160),
                 window,
                 cx,
             );
@@ -140,6 +141,7 @@ pub fn win11_slider(
                 if !phase.bubble() || !ev.dragging() || !drag_state.read(cx).dragging {
                     return;
                 }
+                drag_state.update(cx, |active, _| active.moved = true);
                 let next = snap(slider_fraction(bounds, ev.position.x));
                 let drag_change = drag_change.clone();
                 runtime::dispatch(move || drag_change(next));
@@ -148,7 +150,10 @@ pub fn win11_slider(
             let up_state = state;
             window.on_mouse_event(move |ev: &MouseUpEvent, _, _, cx| {
                 if ev.button == MouseButton::Left && up_state.read(cx).dragging {
-                    up_state.update(cx, |active, _| active.dragging = false);
+                    up_state.update(cx, |active, _| {
+                        active.dragging = false;
+                        active.moved = false;
+                    });
                 }
             });
         },
@@ -172,7 +177,10 @@ pub fn win11_slider(
     )
     .on_mouse_down(MouseButton::Left, move |ev: &MouseDownEvent, window, cx| {
         if let Some(state) = down_drag.borrow().as_ref() {
-            state.update(cx, |active, _| active.dragging = true);
+            state.update(cx, |active, _| {
+                active.dragging = true;
+                active.moved = false;
+            });
         }
         if let Some(bounds) = slot.get() {
             let next = snap(slider_fraction(bounds, ev.position.x));
