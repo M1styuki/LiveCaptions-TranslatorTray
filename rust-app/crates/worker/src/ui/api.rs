@@ -327,7 +327,7 @@ impl Render for ApiView {
                             "api-section-{}-{}",
                             s.section, s.active_editor.config_index
                         )),
-                        -28.,
+                        -14.,
                         scroller("api-scroll", &self.scroll, &self.smooth_scroll, content),
                     ))),
             )

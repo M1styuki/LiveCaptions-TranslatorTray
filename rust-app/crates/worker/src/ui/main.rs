@@ -6,14 +6,13 @@ use super::{
     controls::*,
     model::{HistoryItem, MainState, MainWindow},
     motion::{
-        SmoothScroll, Toast, entrance, expand_progress, pointer_feedback, render_toast, reveal_row,
-        smooth_spring, smooth_value,
+        SmoothScroll, Toast, ease_out_curve, entrance, expand_progress, pointer_feedback,
+        render_toast, reveal_row, smooth_spring, smooth_value,
     },
     runtime,
     shape::{ContinuousCorners as _, offset_radius, paint_fill},
     theme::sync_theme,
 };
-use gpui_kit::base::animation::ease_out_cubic;
 use gpui_kit::component::{
     ActiveTheme as _, Disableable as _, Icon, IconName, Sizable as _,
     alert::Alert,
@@ -280,7 +279,7 @@ impl Render for MainView {
                         })
                         .with_animation(
                             SharedString::from(format!("data-banner-{}", s.data_message)),
-                            Animation::new(Duration::from_millis(210)).with_easing(ease_out_cubic),
+                            Animation::new(Duration::from_millis(210)).with_easing(ease_out_curve),
                             |d, t| d.opacity(t).top(px(8. * (1. - t))),
                         ),
                 )
@@ -1246,7 +1245,7 @@ fn delete_dialog(
                 .p_5()
                 .gap_3()
                 .opacity(alpha)
-                .top(px(16. * (1. - alpha)))
+                .top(px(8. * (1. - alpha)))
                 .text_color(cx.theme().popover_foreground)
                 .rounded(cx.theme().radius_lg)
                 .contour(
@@ -1318,7 +1317,7 @@ fn delete_dialog_fade(alpha: f32, cx: &App) -> impl IntoElement {
                 .p_5()
                 .gap_3()
                 .opacity(alpha)
-                .top(px(16. * (1. - alpha)))
+                .top(px(8. * (1. - alpha)))
                 .text_color(cx.theme().popover_foreground)
                 .rounded(cx.theme().radius_lg)
                 .contour(

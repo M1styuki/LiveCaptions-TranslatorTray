@@ -1,10 +1,10 @@
 use super::super::{
-    motion::pointer_feedback,
+    motion::{ease_out_curve, pointer_feedback},
     runtime,
     shape::{ContinuousCorners as _, focus_ring_layer, offset_radius},
 };
 use super::{animated_chevron, control_highlight};
-use gpui_kit::base::animation::{ease_in_out_cubic, ease_out_cubic};
+use gpui_kit::base::animation::ease_in_out_cubic;
 use gpui_kit::component::{
     ActiveTheme as _, Icon, IconName, Sizable as _, h_flex, input::Input, scroll::Scrollbar, v_flex,
 };
@@ -493,7 +493,7 @@ impl Dropdowns {
                                 .with_animation(
                                     SharedString::from(format!("{id}-open")),
                                     Animation::new(Duration::from_millis(130))
-                                        .with_easing(ease_out_cubic),
+                                        .with_easing(ease_out_curve),
                                     move |d, t| {
                                         d.opacity(t)
                                             .top(px(dy * (1. - t)))
